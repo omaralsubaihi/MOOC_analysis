@@ -1,7 +1,7 @@
 ---
 title: "MOOC_Analysis"
 author: "Omar Alsubaihi"
-date: "2025-12-22"
+date: "2026-1-6"
 output: pdf_document
 ---
 
@@ -17,120 +17,129 @@ load.project()
 
 ## Introduction
 
-This report describes the application of CRISP-DM to educational datasets from a Cyber Security Massive Open Online Course (MOOC). Two complete cycles of the CRISP-DM process were conducted to identify behavioral patterns that influence learner retention and to provide evidence based recommendations for future runs of the course.
+This report describes the application of CRISP-DM to educational datasets containing entries from a Cyber Security Massive Open Online Course (MOOC). Two complete cycles of the CRISP-DM process were conducted to identify academic performance patterns that influence learner retention and to provide evidence based recommendations for future runs of the course.
 
-The stakeholders for this report are mainly the course's tutors and educational syllabus designers. Cyber security is an area that is becomming increasinly more important in the daily life of the general population because of our increasing dependence on technology and the internet, hence why courses like this are vital to study and analyse.Understanding the factors that cause learners to leave the course or not benefit from it is of utmost priority to help people engage with technology safely.
+The stakeholders for this report are mainly the course's tutors and the syllabus designers. Cyber security is an area that is becoming increasingly more important in the daily life of the general population because of our increasing dependence on technology especially the internet, hence why courses like this are very important to study and analyse. Understanding the factors that cause learners to leave the course thus not fully benefiting from it is of utmost priority to help people engage with technology safely.
 
 
 ## CRISP-DM cycle 1
 
 ### Business Understanding
 
-The goal of this cycle is to analyze the relationship between learner backgrounds and their engagment and level of completion of the course. The objective is to reach an understanding of which learner attributes are most likely to complete the full course, this can benefit marketing teams to target specific demographics and for the tutors to improve their content to improve results.
+The primary challenge facing the Cyber Security course is the high rate of learners dropping out. Currently, course administrators lack a proactive mechanism to identify risk students at risk of abandoning the course.
 
-Our aim is to identify a signifcant correlation between learner motivations and course completion
+The objective of this cycle is to move beyond observation and successfully establish a Predictive Baseline. We aim to determine if early academic engagement, quantified by Week 1 quiz performance, can serve as a statistically significant indicator of a learner's success of completing the course. By validating the predictive significance of the first week, the business can shift toward an early intervention, where early low performance signals can be used to help mitigate learners abandoning the course.
 
 ### Data Understanding
 
-The data consists of seven types of information from enrollment data to leaving surveys, data was collected from seven different runs of the course. The data types utilized in this cycle are summarised in the table below along with their counts and purpose in the analysis
 
+The data used in this cycle comprise two primary sources spanning seven independent iterations of the course, providing a longitudinal view of a total population of 37,296 unique entries
 
-```{r table, echo=FALSE}
-library(knitr)
+- Enrollment Data, which provide information regarding course participants. Key variables include the unique learner_id, the role (learners or administrative staff), and the fully_participated_at time-stamp. This time-stamp's presence indicates successful course completion, while its absence indicates failuer to complete the course.
 
-data_summary <- data.frame(
-  Category = c("Enrolments", "Step Activity", "Question Responses", "Archetypes", "Leaving Survey"),
-  Records = c(nrow(all_enrolments), nrow(all_step_activity), nrow(all_question_response), 
-              nrow(all_archetype_survey_responses), nrow(all_leaving_survey_responses)),
-  Purpose = c("Targe", "Engagement", "Performance", "Motivation", "Churn Reason")
-)
+-Question Response Data. These files capture interactions between participants and the course assessments. The data include 175,258 data points across all runs variables used for filtering such as correct (True/False) and week_number.
 
-kable(data_summary, caption = "Summary of Aggregated Course Data (Batches 1-7)")
+```{r learners_summary_table , echo=FALSE}
+kable(final_learner_table, caption = "Table 1: Learner Distribution Across Course Iterations") %>%
+  kable_styling(latex_options = "hold_position", full_width = F) %>%
+  row_spec(nrow(final_learner_table), bold = TRUE, background = "#F2F2F2")
 ```
 
-A critical observation was the high prevalence of Unknown values within the demographic fields of the enrollments file. Approximately 85-90% of entries for gender, age_range, and highest_education_level are missing.
+```{r assessments_summary, echo=FALSE}
+kable(final_question_table, format.args = list(big.mark = ","),
+      caption = "Table 2: Total Quiz Interactions per Iteration") %>%
+  kable_styling(latex_options = "hold_position", full_width = F) %>%
+  row_spec(nrow(final_question_table), bold = TRUE, background = "#F2F2F2")
 
-```{r demographic-quality-check, echo=FALSE}
-
-demograph_cols <- c("gender", "age_range", "highest_education_level")
-
-# Calculate the count and percentage of 'Unknown' values
-unknown_summary <- all_enrolments %>%
-  summarise(across(all_of(demograph_cols), 
-                   list(
-                     unknown_count = ~sum(. == "Unknown", na.rm = TRUE),
-                     percentage = ~round(mean(. == "Unknown", na.rm = TRUE) * 100, 2)
-                   ))) %>%
-  # Reshape the data for a clean table
-  tidyr::pivot_longer(everything(), 
-               names_to = c("Variable", ".value"), 
-               names_pattern = "(.*)_(unknown_count|percentage)")
-
-# Rename variables for the final report table
-unknown_summary$Variable <- c("Gender", "Age Range", "Highest Education Level")
-
-# Output the table using kable
-kable(unknown_summary, 
-      col.names = c("Demographic Field", "Count of 'Unknown'", "Percentage (%)"),
-      caption = "Verification of Missing Demographic Data (Batches 1-7)")
 ```
-
-Therefore, Cycle 1 will rely more heavily on the Archetype Survey and Week 1 Performance, as these datasets require active participation and thus have higher data density for the learners who actually started the course
-
 ### Data Preperation
 
-To prepare the data for analysis, we combined the seven batches into a single master dataset. Timestamps were converted  into actual dates, and created a 'Success' column (1 for people who finished the course, 0 for those who didn't). Finally, we linked each student's enrollment record to their survey answers and quiz scores using their unique learner ID numbers. This gave us a clean, single table where every row represents one student and their performance, ready to be used for our modelling.
+The data sets were initially filtered to include only entries where the participant role was identified as a "learner", which ensures that administrative related data were filtered out since the anaylysis is only concerned about learners.
+
+A binary target variable "is_successful" was created by evaluating the presence of the full participation timestamp within the enrollment files.  This serves as the dependent variable for our logistic regression.
+
+Raw quiz responses, which were recorded as character strings ("true"/"false"), were mapped to a numeric binary format (1 for correct, 0 for incorrect).Then to address the research question regarding early performance, the test score was calculated for each learner by summing correct answers specifically for Week 1 attempts. This condensed thousands of individual quiz interactions into a single "Week 1 Score" prediction.
+
+A merge between the two data sets was performed to link the performance metrics from the question response files with the outcome labels from the enrollment files, using a shared identifier that is the unique learner_id.
 
 
-### Modelling
+### Modelling 
 
-We fit the data into a logistic regression model to identify which factors can influence a learner's success, as logistic regression is used for binary outcomes and can help us analyze how how a specific archtype or first week quiz score affects the probability of a leaner finishing the course.
+A univariate Logistic Regression model was fitted to the created dataset. The model predicts the probability of course completion based on the learner's performance in the first week quiz. This allows us to determine if academic performance in the first seven days carries a measurable signal regarding a learner's future trajectory
 
-we chose the 'glm()' function in R with a 'binomial' family with 2 predictors; Leaner archtype (explorer, advanced, etc.) and week 1 performance on the quiz
+``` {r glm1, echo=TRUE }
 
+# Create the Logistic Regression Model
+model_c1 <- glm(is_successful ~ week_1, data = cycle1_data, family = "binomial")
 
-```{r glm}
-
-model_cycle1 <- glm(is_successful ~ archetype + avg_score_w1, 
-                    data = cycle1_data, 
-                    family = "binomial")
-summary(model_cycle1)
+# Summary of results
+summary(model_c1)
 ```
 
-### Evaluation
+So our model results in the below equation for probability that a learner will complete the course
 
-After running the model, we evaluated the results to see which factors truly influence a success (whether a student finishes the course).
+$$ \ln\left(\frac{\pi}{1-\pi}\right) = -2.9297+ 0.2859(Week\_1\_Score) $$
 
-The most significant predictor is the student's average score on the first week quiz with a very low p-value. The positive estimate (3.95) shows that students who do well on their first-week quizzes are significantly more likely to complete the course.
+### Evaluation 
 
-Most learner archetypes did not show a strong statistical relation to success. However, "Fixers" (p=0.044) actually had a negative estimate, suggesting they are less likely to finish than the baseline group "Advancers". 
+The model establishes a statistically significant baseline for predicting learner success based on early interaction data
 
-The results show that academic performance in Week 1 is the best way to predict if a student will finish the course. If a student struggles with the first quiz, they are at very high risk of dropping out. While we thought motivation might be the main factor, the data shows that doing well is actually more important for staying engaged
+The coefficient for the Week 1 score is positive (0.2859), indicating that an increase in the number of correct quiz answers in the first week leads to an increase in the probability of course completion.
 
+The extremely low p-value (recorded as <2×10^-16) shows that this relationship is highly significant.
 
-```{r plot, echo=FALSE, warning=FALSE}
+```{r predicted, echo=FALSE}
+# 1. Create a small data frame with the values you want to test
+new_data <- data.frame(week_1 = c(0, 12))
 
-# create grid
-plot_data <- expand.grid(
-  avg_score_w1 = seq(0, 1, len = 100),
-  archetype = unique(cycle1_data$archetype)
+# 2. Use the predict function on your model
+# 'type = response' tells R to give you the probability (pi) instead of log-odds
+predicted_pi <- predict(model_c1, new_data , type = "response")
+
+# 3. Combine into a nice summary
+results <- data.frame(
+  Score = c(0, 12),
+  Probability = predicted_pi
 )
 
-# predicted probabilitie 
-plot_data$prob <- predict(model_cycle1, plot_data, type = "response")
-
-# plot
-ggplot(plot_data, aes(x = avg_score_w1, y = prob, color = archetype)) +
-  geom_line(size = 1) +
-  labs(
-    title = "Probability of Success by Archetype and Performance",
-    subtitle = "Comparing how different motivations impact completion as scores change",
-    x = "Week 1 Quiz Score",
-    y = "Predicted Probability of Completion",
-    color = "Learner Archetype"
-  ) +
-  theme_minimal() +
-  scale_y_continuous(labels = scales::percent)
+print(results)
 ```
 
-The plot above compares the predicted success rates across all identified learner archetypes, this confirms that as week 1 quiz performance increases the probability of success follows,  colours have been used to represent different archetypes. Notably, the 'Fixers' group shows a lower probability of completion compared to other groups at the same level of acedemic performance.
+
+the model predicts that if a learner scores zero on the first week quiz, they have a very low probability of (0.05) of completing the course. Alternatively, if they achieve a full mark (12), their probabilty of completion is(0.623)
+
+The Akaike Information Criterion (AIC) of 9501.2 provides a baseline measure of the model's quality, to be used as a reference for comparison in later cycles.
+
+```{r plot1, echo=FALSE, message=FALSE}
+# Create the Logistic Regression Plot
+ggplot(cycle1_data, aes(x = week_1, y = is_successful)) +
+  # Add actual data points with jitter to show density
+  geom_jitter(height = 0.03, alpha = 0.1, color = "cyan") +
+  # Add the Logistic Regression Curve (Sigmoid)
+  geom_smooth(method = "glm", 
+              method.args = list(family = "binomial"), 
+              color = "red", 
+              linewidth = 1.2) +
+  # Customizing Labels for the report
+  labs(
+    title = "Figure 1: Logistic Regression of Success vs. Week 1 Score",
+    subtitle = "The curve shows the predicted probability of completion (pi)",
+    x = "Week 1 Total Score (Correct Answers)",
+    y = "Probability of Completion (pi)"
+  ) +
+  theme_minimal() +
+  scale_y_continuous(breaks = seq(0, 1, 0.2))
+```
+
+Figure 1 visualizes the logistic regression model for Cycle 1. The plot provides a clear representation of the 'Early Warning' signal identified in the analysis,  the red line represents the predicted probability. As the Week 1 score increases from 0 toward the maximum, the probability of completing the course increases.
+
+### Deployment 
+
+The course tutors can use the first week test score to estimate whether a learner might need extra motivation or resources in order to complete the course.
+
+Learners with very low scores close to zero can use one-on-one sessions to motivate them and provide support to progress further in the course. while learners with better scores can be given different motivations like achievement badges to help them keep the momentum up until the end of the course.
+
+
+
+
+

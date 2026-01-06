@@ -8,7 +8,7 @@ munging: TRUE
 logging: FALSE
 logging_level: INFO
 load_libraries: TRUE
-libraries: ggplot2, dplyr, stringr, lubridate, readr, purrr, knitr, tidyr
+libraries: ggplot2, dplyr, stringr, lubridate, readr, purrr, knitr, tidyr, janitor, kableExtra
 as_factors: FALSE
 tables_type: tibble
 attach_internal_libraries: FALSE

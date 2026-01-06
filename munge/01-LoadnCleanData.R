@@ -1,34 +1,35 @@
-# define file types
-file_types <- c("enrolments", "step-activity", "question-response", 
-                "archetype-survey-responses", "leaving-survey-responses", 
-                "video-stats", "weekly-sentiment-survey-responses")
-
-for (type in file_types) {
-  # load file types in a list
-  files <- list.files(path = "data", pattern = paste0("_", type, ".csv"), full.names = TRUE)
-  
-  # merge files from each type together
-  combined_data <- files %>%
-    map_df(~read_csv(.x, col_types = cols(.default = "c")) %>%
-             mutate(batch = str_extract(.x, "\\d")))
-  
-  # standardize the file names
-  obj_name <- paste0("all_", str_replace_all(type, "-", "_"))
-  assign(obj_name, combined_data)
-}
-
-# clean variable types
-all_enrolments <- all_enrolments %>%
+# --- 1. Load Enrolments ---
+enrol_files <- list.files("data", pattern = "enrolments.csv", full.names = TRUE)
+all_enrolments <- enrol_files %>%
+  set_names() %>%
+  map_df(~read_csv(.), .id = "iteration") %>%
   mutate(
-    enrolled_at = as_datetime(enrolled_at),
-    fully_participated_at = as_datetime(fully_participated_at),
-    # target var, success or failure
+    iteration = as.numeric(str_extract(basename(iteration), "\\d+")), 
     is_successful = ifelse(!is.na(fully_participated_at), 1, 0)
+  ) %>%
+  filter(role == "learner")
+
+# --- 2. Load Question Responses ---
+quest_files <- list.files("data", pattern = "question-response.csv", full.names = TRUE)
+all_questions <- quest_files %>%
+  set_names() %>%
+  map_df(~read_csv(.), .id = "iteration") %>%
+  mutate(
+    iteration = as.numeric(str_extract(basename(iteration), "\\d+"))
   )
 
-# quiz scores to binary var
-all_question_response <- all_question_response %>%
-  mutate(correct = ifelse(correct == "true", 1, 0))
+# --- 3. Refined Performance Prep ---
+learner_performance <- all_questions %>%
+  inner_join(all_enrolments %>% select(learner_id, iteration, is_successful), 
+             by = c("learner_id", "iteration")) %>%
+  mutate(
+    correct_numeric = ifelse(tolower(correct) == "true", 1, 0)
+  ) %>%
+  group_by(learner_id, iteration, is_successful, week_number) %>%
+  summarise(
+    total_score = sum(correct_numeric, na.rm = TRUE), 
+    .groups = "drop"
+  ) %>%
+  pivot_wider(names_from = week_number, values_from = total_score, names_prefix = "week_")
 
-cache('all_enrolments')
-cache('all_step_activity')
+cache('learner_performance')
