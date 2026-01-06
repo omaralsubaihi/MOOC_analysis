@@ -1,0 +1,136 @@
+---
+title: "MOOC_Analysis"
+author: "Omar Alsubaihi"
+date: "2025-12-22"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_knit$set(root.dir= normalizePath('..'))
+```
+
+```{r projecttemplate, include=FALSE}
+library(ProjectTemplate)
+load.project()
+```
+
+## Introduction
+
+This report describes the application of CRISP-DM to educational datasets from a Cyber Security Massive Open Online Course (MOOC). Two complete cycles of the CRISP-DM process were conducted to identify behavioral patterns that influence learner retention and to provide evidence based recommendations for future runs of the course.
+
+The stakeholders for this report are mainly the course's tutors and educational syllabus designers. Cyber security is an area that is becomming increasinly more important in the daily life of the general population because of our increasing dependence on technology and the internet, hence why courses like this are vital to study and analyse.Understanding the factors that cause learners to leave the course or not benefit from it is of utmost priority to help people engage with technology safely.
+
+
+## CRISP-DM cycle 1
+
+### Business Understanding
+
+The goal of this cycle is to analyze the relationship between learner backgrounds and their engagment and level of completion of the course. The objective is to reach an understanding of which learner attributes are most likely to complete the full course, this can benefit marketing teams to target specific demographics and for the tutors to improve their content to improve results.
+
+Our aim is to identify a signifcant correlation between learner motivations and course completion
+
+### Data Understanding
+
+The data consists of seven types of information from enrollment data to leaving surveys, data was collected from seven different runs of the course. The data types utilized in this cycle are summarised in the table below along with their counts and purpose in the analysis
+
+
+```{r table, echo=FALSE}
+library(knitr)
+
+data_summary <- data.frame(
+  Category = c("Enrolments", "Step Activity", "Question Responses", "Archetypes", "Leaving Survey"),
+  Records = c(nrow(all_enrolments), nrow(all_step_activity), nrow(all_question_response), 
+              nrow(all_archetype_survey_responses), nrow(all_leaving_survey_responses)),
+  Purpose = c("Targe", "Engagement", "Performance", "Motivation", "Churn Reason")
+)
+
+kable(data_summary, caption = "Summary of Aggregated Course Data (Batches 1-7)")
+```
+
+A critical observation was the high prevalence of Unknown values within the demographic fields of the enrollments file. Approximately 85-90% of entries for gender, age_range, and highest_education_level are missing.
+
+```{r demographic-quality-check, echo=FALSE}
+
+demograph_cols <- c("gender", "age_range", "highest_education_level")
+
+# Calculate the count and percentage of 'Unknown' values
+unknown_summary <- all_enrolments %>%
+  summarise(across(all_of(demograph_cols), 
+                   list(
+                     unknown_count = ~sum(. == "Unknown", na.rm = TRUE),
+                     percentage = ~round(mean(. == "Unknown", na.rm = TRUE) * 100, 2)
+                   ))) %>%
+  # Reshape the data for a clean table
+  tidyr::pivot_longer(everything(), 
+               names_to = c("Variable", ".value"), 
+               names_pattern = "(.*)_(unknown_count|percentage)")
+
+# Rename variables for the final report table
+unknown_summary$Variable <- c("Gender", "Age Range", "Highest Education Level")
+
+# Output the table using kable
+kable(unknown_summary, 
+      col.names = c("Demographic Field", "Count of 'Unknown'", "Percentage (%)"),
+      caption = "Verification of Missing Demographic Data (Batches 1-7)")
+```
+
+Therefore, Cycle 1 will rely more heavily on the Archetype Survey and Week 1 Performance, as these datasets require active participation and thus have higher data density for the learners who actually started the course
+
+### Data Preperation
+
+To prepare the data for analysis, we combined the seven batches into a single master dataset. Timestamps were converted  into actual dates, and created a 'Success' column (1 for people who finished the course, 0 for those who didn't). Finally, we linked each student's enrollment record to their survey answers and quiz scores using their unique learner ID numbers. This gave us a clean, single table where every row represents one student and their performance, ready to be used for our modelling.
+
+
+### Modelling
+
+We fit the data into a logistic regression model to identify which factors can influence a learner's success, as logistic regression is used for binary outcomes and can help us analyze how how a specific archtype or first week quiz score affects the probability of a leaner finishing the course.
+
+we chose the 'glm()' function in R with a 'binomial' family with 2 predictors; Leaner archtype (explorer, advanced, etc.) and week 1 performance on the quiz
+
+
+```{r glm}
+
+model_cycle1 <- glm(is_successful ~ archetype + avg_score_w1, 
+                    data = cycle1_data, 
+                    family = "binomial")
+summary(model_cycle1)
+```
+
+### Evaluation
+
+After running the model, we evaluated the results to see which factors truly influence a success (whether a student finishes the course).
+
+The most significant predictor is the student's average score on the first week quiz with a very low p-value. The positive estimate (3.95) shows that students who do well on their first-week quizzes are significantly more likely to complete the course.
+
+Most learner archetypes did not show a strong statistical relation to success. However, "Fixers" (p=0.044) actually had a negative estimate, suggesting they are less likely to finish than the baseline group "Advancers". 
+
+The results show that academic performance in Week 1 is the best way to predict if a student will finish the course. If a student struggles with the first quiz, they are at very high risk of dropping out. While we thought motivation might be the main factor, the data shows that doing well is actually more important for staying engaged
+
+
+```{r plot, echo=FALSE, warning=FALSE}
+
+# create grid
+plot_data <- expand.grid(
+  avg_score_w1 = seq(0, 1, len = 100),
+  archetype = unique(cycle1_data$archetype)
+)
+
+# predicted probabilitie 
+plot_data$prob <- predict(model_cycle1, plot_data, type = "response")
+
+# plot
+ggplot(plot_data, aes(x = avg_score_w1, y = prob, color = archetype)) +
+  geom_line(size = 1) +
+  labs(
+    title = "Probability of Success by Archetype and Performance",
+    subtitle = "Comparing how different motivations impact completion as scores change",
+    x = "Week 1 Quiz Score",
+    y = "Predicted Probability of Completion",
+    color = "Learner Archetype"
+  ) +
+  theme_minimal() +
+  scale_y_continuous(labels = scales::percent)
+```
+
+The plot above compares the predicted success rates across all identified learner archetypes, this confirms that as week 1 quiz performance increases the probability of success follows,  colours have been used to represent different archetypes. Notably, the 'Fixers' group shows a lower probability of completion compared to other groups at the same level of acedemic performance.
