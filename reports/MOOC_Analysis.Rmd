@@ -19,84 +19,100 @@ load.project()
 
 This report describes the application of CRISP-DM to educational datasets containing entries from a Cyber Security Massive Open Online Course (MOOC). Two complete cycles of the CRISP-DM process were conducted to identify academic performance patterns that influence learner retention and to provide evidence based recommendations for future runs of the course.
 
-The stakeholders for this report are mainly the course's tutors and the syllabus designers. Cyber security is an area that is becoming increasingly more important in the daily life of the general population because of our increasing dependence on technology especially the internet, hence why courses like this are very important to study and analyse. Understanding the factors that cause learners to leave the course thus not fully benefiting from it is of utmost priority to help people engage with technology safely.
+Cyber security is an area that is becoming increasingly more important in the daily life of the general population because of our increasing dependence on technology especially the internet, hence why courses like this are very important to analyse. Understanding the factors that cause learners to leave the course and not fully benefit from it is of high priority to help people engage with technology safely.
 
 
 ## CRISP-DM cycle 1
 
 ### Business Understanding
 
-The primary challenge facing the Cyber Security course is the high rate of learners dropping out. Currently, course administrators lack a proactive mechanism to identify risk students at risk of abandoning the course.
+The stakeholders for this report are the course's tutors and the syllabus designers. The primary challenge facing the Cyber Security course is the high rate of learners dropping out. Currently, course administrators lack a proactive mechanism to identify students at risk of abandoning the course.
 
-The objective of this cycle is to move beyond observation and successfully establish a Predictive Baseline. We aim to determine if early academic engagement, quantified by Week 1 quiz performance, can serve as a statistically significant indicator of a learner's success of completing the course. By validating the predictive significance of the first week, the business can shift toward an early intervention, where early low performance signals can be used to help mitigate learners abandoning the course.
+The objective of this cycle is to move beyond observation and successfully establish early predictions about success. We aim to determine if early academic performance, quantified by the first week quiz score, can serve as a statistically significant indicator of a learner's success of completing the course. By validating the predictive significance of the first week, the business can shift toward an early intervention where early low performance signals can be used to help mitigate learners abandoning the course.
+
+Cycle will be considered successful if we can prove statistical significance between early acedemic performance and course completion.
 
 ### Data Understanding
 
 
-The data used in this cycle comprise two primary sources spanning seven independent iterations of the course, providing a longitudinal view of a total population of 37,296 unique entries
+The data used in this cycle consits two primary file types spanning seven different iterations of the course.
 
-- Enrollment Data, which provide information regarding course participants. Key variables include the unique learner_id, the role (learners or administrative staff), and the fully_participated_at time-stamp. This time-stamp's presence indicates successful course completion, while its absence indicates failuer to complete the course.
+- Enrollment Data: provides information regarding course participants. Key variables include the unique learner_id, the role (learners or administrative staff), and the fully_participated_at time-stamp. This time-stamp's presence indicates successful course completion while its absence indicates failure to complete the course.
 
--Question Response Data. These files capture interactions between participants and the course assessments. The data include 175,258 data points across all runs variables used for filtering such as correct (True/False) and week_number.
+```{r num_enrolment }
+nrow(all_enrolments)
+ncol(all_enrolments)
+```
+
+
+- Question Response Data. These files capture interactions between participants and the course assessments. The data include 175,258 data points across all runs variables used for filtering such as correct (True/False) and week_number.
+
+```{r}
+nrow(all_questions)
+ncol(all_questions)
+```
 
 ```{r learners_summary_table , echo=FALSE}
-kable(final_learner_table, caption = "Table 1: Learner Distribution Across Course Iterations") %>%
+kable(final_learner_table, caption = "Learner Distribution Across Course Iterations") %>%
   kable_styling(latex_options = "hold_position", full_width = F) %>%
   row_spec(nrow(final_learner_table), bold = TRUE, background = "#F2F2F2")
 ```
 
 ```{r assessments_summary, echo=FALSE}
 kable(final_question_table, format.args = list(big.mark = ","),
-      caption = "Table 2: Total Quiz Interactions per Iteration") %>%
+      caption = "Total Quiz Responses per Iteration") %>%
   kable_styling(latex_options = "hold_position", full_width = F) %>%
   row_spec(nrow(final_question_table), bold = TRUE, background = "#F2F2F2")
-
 ```
+
+
 ### Data Preperation
 
-The data sets were initially filtered to include only entries where the participant role was identified as a "learner", which ensures that administrative related data were filtered out since the anaylysis is only concerned about learners.
+The raw data presented several challenges that required processing during the preparation phase. First, the iteration metadata was embedded within file names rather than the data itself, this was addressed by using "str_extract" and "basename" to map file names back to their respective course runs. We also transformed the "correct" column in the question response files which contained strings (TRUE or FALSE)  into a numerical variable (1 for true, 0 FALSE) to calculate quiz scores. Finally, the structure was transformed through "pivot_wider", converting fragmented weekly records into a summarised profile for each learner with their calculated scores for each week.
 
-A binary target variable "is_successful" was created by evaluating the presence of the full participation timestamp within the enrollment files.  This serves as the dependent variable for our logistic regression.
+The data set was then filtered to include only entries where the participant role was identified as a learner and a binary variable "is_successful" was created by evaluating the presence of the full participation time stamp within the enrollment files, This will be the dependent variable for our logistic regression model.
 
-Raw quiz responses, which were recorded as character strings ("true"/"false"), were mapped to a numeric binary format (1 for correct, 0 for incorrect).Then to address the research question regarding early performance, the test score was calculated for each learner by summing correct answers specifically for Week 1 attempts. This condensed thousands of individual quiz interactions into a single "Week 1 Score" prediction.
+The test score was calculated for each learner by summing correct answers specifically for Week 1 attempts. This condensed thousands of individual quiz interactions into a single "Week 1 Score" prediction.
 
 A merge between the two data sets was performed to link the performance metrics from the question response files with the outcome labels from the enrollment files, using a shared identifier that is the unique learner_id.
 
+```{r}
+head(learner_performance)
+```
 
 ### Modelling 
 
-A univariate Logistic Regression model was fitted to the created dataset. The model predicts the probability of course completion based on the learner's performance in the first week quiz. This allows us to determine if academic performance in the first seven days carries a measurable signal regarding a learner's future trajectory
+A single variable Logistic Regression model was fitted to the created data set. The model predicts the probability of course completion based on the learner's performance in the first week quiz. This allows us to determine if academic performance in the first seven days is statistically significant to predict the learner's future success.
 
 ``` {r glm1, echo=TRUE }
 
-# Create the Logistic Regression Model
+# fit the GLM on first cylce data
 model_c1 <- glm(is_successful ~ week_1, data = cycle1_data, family = "binomial")
 
 # Summary of results
 summary(model_c1)
 ```
 
-So our model results in the below equation for probability that a learner will complete the course
+Our model results in the below equation for the probability of success
 
 $$ \ln\left(\frac{\pi}{1-\pi}\right) = -2.9297+ 0.2859(Week\_1\_Score) $$
 
 ### Evaluation 
 
-The model establishes a statistically significant baseline for predicting learner success based on early interaction data
+The model establishes a statistically significant baseline for predicting learner success based on early performance data
 
-The coefficient for the Week 1 score is positive (0.2859), indicating that an increase in the number of correct quiz answers in the first week leads to an increase in the probability of course completion.
+The coefficient for the Week 1 score is positive (0.2859), indicating that an increase in the first week quiz score leads to an increase in probability of course completion.
 
 The extremely low p-value (recorded as <2×10^-16) shows that this relationship is highly significant.
 
 ```{r predicted, echo=FALSE}
-# 1. Create a small data frame with the values you want to test
+# test results to predict
 new_data <- data.frame(week_1 = c(0, 12))
 
-# 2. Use the predict function on your model
-# 'type = response' tells R to give you the probability (pi) instead of log-odds
+# predict using the glm,
 predicted_pi <- predict(model_c1, new_data , type = "response")
 
-# 3. Combine into a nice summary
+# results summary
 results <- data.frame(
   Score = c(0, 12),
   Probability = predicted_pi
@@ -106,16 +122,16 @@ print(results)
 ```
 
 
-the model predicts that if a learner scores zero on the first week quiz, they have a very low probability of (0.05) of completing the course. Alternatively, if they achieve a full mark (12), their probabilty of completion is(0.623)
+the model predicts that if a learner scores zero on the first week quiz, they have a very low probability of (0.05) of completing the course. Alternatively, if they achieve a full mark (12), their probability of completion is(0.623)
 
-The Akaike Information Criterion (AIC) of 9501.2 provides a baseline measure of the model's quality, to be used as a reference for comparison in later cycles.
+The Akaike Information Criterion (AIC) of 9501.2 provides a measure of the model's quality, to be used as a reference for comparison in later cycles.
 
 ```{r plot1, echo=FALSE, message=FALSE}
-# Create the Logistic Regression Plot
+# Logistic Regression plot
 ggplot(cycle1_data, aes(x = week_1, y = is_successful)) +
   # Add actual data points with jitter to show density
   geom_jitter(height = 0.03, alpha = 0.1, color = "cyan") +
-  # Add the Logistic Regression Curve (Sigmoid)
+  # add the sigmoid
   geom_smooth(method = "glm", 
               method.args = list(family = "binomial"), 
               color = "red", 
@@ -124,22 +140,135 @@ ggplot(cycle1_data, aes(x = week_1, y = is_successful)) +
   labs(
     title = "Figure 1: Logistic Regression of Success vs. Week 1 Score",
     subtitle = "The curve shows the predicted probability of completion (pi)",
-    x = "Week 1 Total Score (Correct Answers)",
+    x = "Week 1 Score",
     y = "Probability of Completion (pi)"
   ) +
   theme_minimal() +
   scale_y_continuous(breaks = seq(0, 1, 0.2))
 ```
 
-Figure 1 visualizes the logistic regression model for Cycle 1. The plot provides a clear representation of the 'Early Warning' signal identified in the analysis,  the red line represents the predicted probability. As the Week 1 score increases from 0 toward the maximum, the probability of completing the course increases.
+Figure 1 visualizes the logistic regression model for Cycle 1. The plot provides a representation of the 'Early Warning' signal identified in the analysis,  the red line represents the predicted probability. As the Week 1 score increases from 0 toward the maximum, the probability of completing the course increases.
 
 ### Deployment 
 
-The course tutors can use the first week test score to estimate whether a learner might need extra motivation or resources in order to complete the course.
+Based on the results in this cycle, the course tutors can use the first week test score to estimate whether a learner might need extra motivation or resources in order to complete the course.
 
-Learners with very low scores close to zero can use one-on-one sessions to motivate them and provide support to progress further in the course. while learners with better scores can be given different motivations like achievement badges to help them keep the momentum up until the end of the course.
+Learners with very low scores close to zero can use one-on-one sessions to motivate them and provide them with support to progress further in the course.
+
+## CRISP-DM Cycle 2
+
+### Business Understanding 
+
+The objective for this second cycle is to refine the risk of drop-outs prediction to reduce false positives by introducing a second variable.
+
+we are now interested in the learner's momentum. For example, does a student who scores low in Week 1 but improves in Week 2 have the same risk as someone whose scores are declining. 
+
+### Data Understanding
 
 
+```{r persistent_learners, echo=FALSE}
+# count learners with scores in firt two weeks
+persistent_learners_count <- learner_performance %>%
+  # remove NAs in week 1 and 2
+  filter(!is.na(week_1) & !is.na(week_2)) %>%
+  summarise(total_persistent = n_distinct(learner_id))
 
+print(persistent_learners_count)
+```
+
+Analysis identified 5,316 unique learners who engaged with assessments in both week 1 and week 2. This subset represents the group of students who completed the first test and participated in the second week's test.
+
+We have the same variables of interest as the first cycle in addition to the second week quiz score.
+
+### Data Preperation
+
+We use the same data prepared for the first cycle but filter for learners who have scores for both weeks.
+
+```{r}
+head(cycle2_data)
+```
+
+
+```{r}
+library(ggplot2)
+
+ggplot(cycle2_data, aes(x = week_1, y = week_2)) +
+  # Use hexbins or density to handle the 5,438 points without overlap
+  geom_bin2d(bins = 10) +
+  scale_fill_gradient(low = "lightblue", high = "darkblue") +
+  # Add a diagonal line - points above this are "improving"
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "red") +
+  labs(
+    title = "Figure 2: Performance Migration (Week 1 to Week 2)",
+    subtitle = "Points above the red line show positive momentum",
+    x = "Week 1 Score",
+    y = "Week 2 Score",
+    fill = "Learner Count"
+  ) +
+  theme_minimal()
+```
+
+
+### Modelling
+
+
+In the second cycle,we expanded to a **Multiple Logistic Regression** model to evaluate the impact of longitudinal performance. This allows us to see how a learner's improvement or deterioration impacts their success
+
+
+```{r glm2}
+# fit the GLM on the second cylce data
+model_c2 <- glm(is_successful ~ week_1 + week_2, 
+               data = cycle2_data, 
+               family = binomial)
+# Summary of results
+summary(model_c2)
+```
+
+
+$$ \ln\left(\frac{\pi}{1-\pi}\right) = -2.58427+ 0.04730(Week\_1\_Score) +  0.44233Week\_2\_Score)  $$
+
+```{r predicted_2, echo=FALSE}
+# test results to predict
+new_data_2 <- data.frame(week_1 = c(0), week_2=c(6))
+
+# predict using the glm,
+predicted_pi <- predict(model_c2, new_data_2 , type = "response")
+
+# results summary
+results <- data.frame(
+  Score = new_data_2,
+  Probability = predicted_pi
+)
+
+print(results)
+```
+
+### Evaluation
+
+Our findings reveal that once Week 2 data is added, the Week 1 Score is no longer a statistically significant predictor (p=0.37). This indicates that while Week 1 is a good early predictor, the most recent performance (Week 2) carries the majority of the predictive weight. A learner's current trajectory is more important than their starting point.
+
+A lower AIC indicates a more parsimonious and accurate model. The drop in AIC confirms that adding Week 2 data provides a much richer understanding of which learners will ultimately succeed.
+
+
+The positive coefficient for second week score (0.4423) means that for every 1-point increase in a student's score from Week 1 to Week 2, their log-odds of success increase significantly.
+
+
+### Deployment
+
+Based on the finding, some recommendations can be given to improve course success:
+
+- Identify students with low Week 1 scores but good week 2 scores and send them a motivating message like "Good Progress" to reinforce their new habits.
+
+- reach out students with lower scores in week 2 to try and understand the reasons of their performance deterioration and how to resolve them.
+
+This model allows the course leaders to ignore students with stable performances and focus resources specifically on those whose momentum is shifting.
+
+## Final Conclusions
+
+The report provides an evidence-based predictor of success for the Cyber Security course, which stakeholders can use to improve the course for their learners but still some areas in the analysis can be improved.
+
+Currently, the model only looks at what the students scored. next cycle can use engagement metrics such as, time-to-completion: Does a student who finishes the test in 5 minutes have a different success probability than one who takes 55 minute, or ntegrating the number of times a learner accessed the course materials between Week 1 and Week 2.
+
+Future analysis can incorporate third week data. This would allow us to determine if the "Recency Effect" observed in Cycle 2 continues, or if a student's performance eventually stabilizes.
 
 
