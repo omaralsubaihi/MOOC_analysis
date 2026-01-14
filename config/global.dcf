@@ -4,11 +4,11 @@ data_loading_header: TRUE
 data_ignore:
 cache_loading: TRUE
 recursive_loading: FALSE
-munging: TRUE
+munging: FALSE
 logging: FALSE
 logging_level: INFO
 load_libraries: TRUE
-libraries: ggplot2, dplyr, stringr, lubridate, readr, purrr, knitr, tidyr, janitor, kableExtra
+libraries: ggplot2, dplyr, stringr, readr, purrr, tidyr, janitor, kableExtra
 as_factors: FALSE
 tables_type: tibble
 attach_internal_libraries: FALSE

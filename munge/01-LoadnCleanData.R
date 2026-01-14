@@ -26,8 +26,14 @@ all_questions <- quest_files %>%
     iteration = as.numeric(str_extract(basename(iteration), "\\d+"))
   )
 
+# Filter out records where learner_id is NA or an empty string
+all_questions <- all_questions %>%
+  filter(!is.na(learner_id) & learner_id != "")
+
 # merge both file types 
 learner_performance <- all_questions %>%
+  # filter for distinct responses to questions
+  distinct(learner_id, iteration, week_number, question_number, response, .keep_all = TRUE) %>%
   inner_join(all_enrolments %>% select(learner_id, iteration, is_successful), 
              by = c("learner_id", "iteration")) %>%
   mutate(
