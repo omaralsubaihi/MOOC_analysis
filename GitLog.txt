@@ -1,0 +1,23 @@
+commit 270fecd3975839644995f72fdd23562ff44a0ef9
+Author: OmarAlsubaihi <omaralsubaihi@gmail.com>
+Date:   Wed Jan 14 08:16:40 2026 +0000
+
+    Cycle 2 revised + added README
+
+commit a4a4a543f7484630296be5d070238d9683374580
+Author: OmarAlsubaihi <omaralsubaihi@gmail.com>
+Date:   Sun Jan 11 20:55:08 2026 +0000
+
+    Cylce 2 added TBR
+
+commit 9f56a352123bed7a0cd850239ef52889167b9c7f
+Author: OmarAlsubaihi <omaralsubaihi@gmail.com>
+Date:   Tue Jan 6 21:34:15 2026 +0000
+
+    Cycle 1 revised
+
+commit aace9eda86e57bf9441e5428a716800f125b63d2
+Author: OmarAlsubaihi <omaralsubaihi@gmail.com>
+Date:   Tue Jan 6 11:27:12 2026 +0000
+
+    Cycle 1 commit
